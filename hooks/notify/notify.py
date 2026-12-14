@@ -20,6 +20,18 @@ def tab_name(guid):
         return ""
 
 
+def watching(guid, terminal):
+    """True when the session that fired the hook is the one on screen."""
+    try:
+        out = subprocess.run(["osascript", os.path.join(HERE, "frontmost.applescript")],
+                             capture_output=True, text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if guid:
+        return out.lower() == f"com.googlecode.iterm2:{guid}".lower()
+    return bool(terminal) and out == terminal
+
+
 def build(kind, event):
     repo = os.path.basename(str(event.get("cwd") or "").rstrip("/")) or "session"
     iterm = re.fullmatch(r"w\d+t\d+p\d+:([0-9A-Fa-f-]+)", os.environ.get("ITERM_SESSION_ID", ""))
@@ -35,7 +47,7 @@ def build(kind, event):
         cmd += ["-execute", f'osascript "{HERE}/focus-iterm.applescript" {guid}']
     elif terminal:
         cmd += ["-activate", terminal]
-    return cmd
+    return cmd, guid, terminal
 
 
 def main(argv, stdin):
@@ -46,7 +58,11 @@ def main(argv, stdin):
     except ValueError:
         event = {}
     try:
-        subprocess.run(build(argv[1], event if isinstance(event, dict) else {}), check=False, timeout=5)
+        cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
+        # Questions still notify: a missed one leaves Copilot waiting.
+        if argv[1] != "attention" and watching(guid, terminal):
+            return 0
+        subprocess.run(cmd, check=False, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return 1
     return 0

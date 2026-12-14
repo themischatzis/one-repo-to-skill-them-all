@@ -14,6 +14,10 @@ wizard's face. Clicking the popup carries you back to the exact iTerm tab.
 
 - The popup title (bold, with the subtitle) is the iTerm tab name without the "- GitHub Copilot" tail (the repo folder in other terminals), so parallel sessions and repos are easy to tell apart. The subtitle is the status above, and the body is "Click to return". Popups stack in Notification Center instead of replacing each other.
 - "Needs you" also plays a sound.
+- No popup for "Task done" or "Subagent finished" while you are looking at that
+  session: the iTerm tab that started Copilot, or the front terminal app
+  elsewhere. "Needs you" always notifies. The first check asks macOS to let the
+  hook control System Events; allow it, or the hook just notifies as before.
 - Clicking focuses the exact iTerm window and tab that started Copilot. Other
   terminals only come to the front.
 - It lives in `~/.copilot/hooks/`, so it covers every repo and agent.
@@ -75,7 +79,7 @@ permission again; rerun step 2 if popups stop.
 | Nothing after install | You must run `--enable`, then restart Copilot CLI and check `/env`. |
 
 Turn it off with `python3 scripts/install-hooks.py --disable`. To remove it
-completely, delete `notify.json`, `notify.py`, `focus-iterm.applescript` and
+completely, delete `notify.json`, `notify.py`, the `*.applescript` files and
 `Copilot Notifier.app` from `~/.copilot/hooks/`.
 
 Check the code with `python3 scripts/test_notify.py`.
