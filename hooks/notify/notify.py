@@ -9,6 +9,7 @@ import sys
 TITLES = {"done": "Task done", "subagent": "Subagent finished", "attention": "Copilot needs information"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOTIFIER = os.path.join(HERE, "Copilot Notifier.app/Contents/MacOS/terminal-notifier")
+SOUND = os.path.join(HERE, "gandalf-notification.wav")
 
 
 def tab_name(guid):
@@ -39,8 +40,6 @@ def build(kind, event):
     # The tab name tells parallel sessions apart; the repo folder is only the fallback.
     title = (tab_name(guid) if guid else "")[:60] or repo
     cmd = [NOTIFIER, "-title", title, "-subtitle", TITLES[kind], "-message", "Click to return"]
-    if kind == "attention":
-        cmd += ["-sound", "Glass"]
     # Clicking focuses the exact iTerm session; other terminals just come to the front.
     terminal = os.environ.get("__CFBundleIdentifier")
     if guid:
@@ -61,6 +60,9 @@ def main(argv, stdin):
         cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
         if watching(guid, terminal):
             return 0
+        if argv[1] == "attention" and os.path.isfile(SOUND):
+            # terminal-notifier only plays system sounds, so play our file ourselves.
+            subprocess.Popen(["afplay", SOUND], start_new_session=True)
         subprocess.run(cmd, check=False, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return 1

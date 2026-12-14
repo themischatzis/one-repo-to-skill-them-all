@@ -13,7 +13,7 @@ wizard's face. Clicking the popup carries you back to the exact iTerm tab.
 | `notification` (questions, permission prompts) | Copilot needs information |
 
 - The popup title (bold, with the subtitle) is the iTerm tab name without the "- GitHub Copilot" tail (the repo folder in other terminals), so parallel sessions and repos are easy to tell apart. The subtitle is the status above, and the body is "Click to return". Popups stack in Notification Center instead of replacing each other.
-- "Needs you" also plays a sound.
+- "Needs you" also plays `gandalf-notification.wav` through `afplay`. Swap the file to change it.
 - No popup of any kind while you are looking at that session: the iTerm tab
   that started Copilot, or the front terminal app elsewhere. The first check asks macOS to let the
   hook control System Events; allow it, or the hook just notifies as before.
@@ -32,8 +32,8 @@ wizard's face. Clicking the popup carries you back to the exact iTerm tab.
 1. From the repo root, pick an icon and install:
 
    ```sh
-   python3 scripts/install-hooks.py                  # gandalf_the_white (default)
-   python3 scripts/install-hooks.py gandalf_the_grey
+   python3 scripts/install-hooks.py                  # gandalf_the_grey (default)
+   python3 scripts/install-hooks.py gandalf_the_white
    ```
 
    The name is any PNG in this folder, without `.png`. The installer copies the
