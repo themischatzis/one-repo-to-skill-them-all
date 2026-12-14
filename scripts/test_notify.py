@@ -20,9 +20,10 @@ class NotifyTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def run_hook(self, args, payload, frontmost=""):
-        with mock.patch("subprocess.run") as run:
+        with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
             run.return_value.stdout = frontmost
             code = notify["main"](["notify.py", *args], io.StringIO(payload))
+        self.popen = popen
         return code, run
 
     def test_done_is_skipped_when_that_iterm_tab_is_in_front(self):
@@ -74,9 +75,19 @@ class NotifyTest(unittest.TestCase):
         _, run = self.run_hook(["attention"], json.dumps({"cwd": "/a/b", "message": "say hi"}))
         cmd = run.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-subtitle") + 1], "Copilot needs information")
-        self.assertIn("Glass", cmd)
+        self.assertNotIn("-sound", cmd)
+        self.assertEqual(self.popen.call_args.args[0], ["afplay", str(REPO / "hooks/notify/gandalf-notification.wav")])
         _, run = self.run_hook(["attention"], "not json")
         self.assertIn("Copilot needs information", run.call_args.args[0])
+
+    def test_only_attention_plays_the_sound(self):
+        self.run_hook(["done"], "{}")
+        self.popen.assert_not_called()
+        self.run_hook(["attention"], "{}", "com.apple.Terminal")
+        self.popen.assert_called_once()
+        with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
+            self.run_hook(["attention"], "{}", "com.apple.Terminal")
+        self.popen.assert_not_called()
 
     def test_unknown_kind_is_rejected(self):
         code, run = self.run_hook(["bogus"], "{}")
@@ -98,7 +109,7 @@ class NotifyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             install(REPO, home)
             hooks = Path(home) / "hooks"
-            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "name-iterm.applescript", "notify.py"])
+            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "gandalf-notification.wav", "name-iterm.applescript", "notify.py"])
             set_enabled(REPO, home, True)
             self.assertTrue((hooks / "notify.json").is_file())
             set_enabled(REPO, home, False)
