@@ -14,7 +14,7 @@ FILES = ("notify.py", "focus-iterm.applescript", "name-iterm.applescript")
 HOOK_FILE = "notify.json"
 DEFAULT_ICON = "gandalf_the_white"
 APP = "Copilot Notifier.app"
-BUNDLE_ID = "dev.themis.copilot-notifier"
+BUNDLE_ID = "local.copilot-notifier"
 SIZES = (16, 32, 128, 256, 512)
 
 
