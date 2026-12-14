@@ -14,9 +14,8 @@ wizard's face. Clicking the popup carries you back to the exact iTerm tab.
 
 - The popup title (bold, with the subtitle) is the iTerm tab name without the "- GitHub Copilot" tail (the repo folder in other terminals), so parallel sessions and repos are easy to tell apart. The subtitle is the status above, and the body is "Click to return". Popups stack in Notification Center instead of replacing each other.
 - "Needs you" also plays a sound.
-- No popup for "Task done" or "Subagent finished" while you are looking at that
-  session: the iTerm tab that started Copilot, or the front terminal app
-  elsewhere. "Needs you" always notifies. The first check asks macOS to let the
+- No popup of any kind while you are looking at that session: the iTerm tab
+  that started Copilot, or the front terminal app elsewhere. The first check asks macOS to let the
   hook control System Events; allow it, or the hook just notifies as before.
 - Clicking focuses the exact iTerm window and tab that started Copilot. Other
   terminals only come to the front.

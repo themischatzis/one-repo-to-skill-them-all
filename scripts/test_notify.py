@@ -33,11 +33,12 @@ class NotifyTest(unittest.TestCase):
             _, run = self.run_hook(["done"], "{}", "com.googlecode.iterm2:OTHER")
             self.assertTrue(run.call_args.args[0][0].endswith("terminal-notifier"))
 
-    def test_other_terminal_is_skipped_when_in_front_but_attention_still_notifies(self):
+    def test_other_terminal_is_skipped_when_in_front_for_every_kind(self):
         with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
-            _, run = self.run_hook(["subagent"], "{}", "com.apple.Terminal")
-            self.assertTrue(all(c.args[0][0] == "osascript" for c in run.call_args_list))
-            _, run = self.run_hook(["attention"], "{}", "com.apple.Terminal")
+            for kind in ("subagent", "attention"):
+                _, run = self.run_hook([kind], "{}", "com.apple.Terminal")
+                self.assertTrue(all(c.args[0][0] == "osascript" for c in run.call_args_list))
+            _, run = self.run_hook(["attention"], "{}", "com.googlecode.iterm2")
             self.assertTrue(run.call_args.args[0][0].endswith("terminal-notifier"))
 
     def test_done_names_the_repo_and_stacks_instead_of_replacing(self):
