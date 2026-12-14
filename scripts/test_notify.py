@@ -19,11 +19,26 @@ class NotifyTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def run_hook(self, args, payload):
+    def run_hook(self, args, payload, frontmost=""):
         with mock.patch("subprocess.run") as run:
-            run.return_value.stdout = ""
+            run.return_value.stdout = frontmost
             code = notify["main"](["notify.py", *args], io.StringIO(payload))
         return code, run
+
+    def test_done_is_skipped_when_that_iterm_tab_is_in_front(self):
+        env = {"ITERM_SESSION_ID": "w1t0p0:ABCD-1234"}
+        with mock.patch.dict("os.environ", env, clear=True):
+            _, run = self.run_hook(["done"], "{}", "com.googlecode.iterm2:abcd-1234")
+            self.assertTrue(all(c.args[0][0] == "osascript" for c in run.call_args_list))
+            _, run = self.run_hook(["done"], "{}", "com.googlecode.iterm2:OTHER")
+            self.assertTrue(run.call_args.args[0][0].endswith("terminal-notifier"))
+
+    def test_other_terminal_is_skipped_when_in_front_but_attention_still_notifies(self):
+        with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
+            _, run = self.run_hook(["subagent"], "{}", "com.apple.Terminal")
+            self.assertTrue(all(c.args[0][0] == "osascript" for c in run.call_args_list))
+            _, run = self.run_hook(["attention"], "{}", "com.apple.Terminal")
+            self.assertTrue(run.call_args.args[0][0].endswith("terminal-notifier"))
 
     def test_done_names_the_repo_and_stacks_instead_of_replacing(self):
         with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.googlecode.iterm2"}, clear=True):
@@ -82,7 +97,7 @@ class NotifyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             install(REPO, home)
             hooks = Path(home) / "hooks"
-            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "name-iterm.applescript", "notify.py"])
+            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "name-iterm.applescript", "notify.py"])
             set_enabled(REPO, home, True)
             self.assertTrue((hooks / "notify.json").is_file())
             set_enabled(REPO, home, False)
