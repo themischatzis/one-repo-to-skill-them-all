@@ -59,8 +59,7 @@ def main(argv, stdin):
         event = {}
     try:
         cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
-        # Questions still notify: a missed one leaves Copilot waiting.
-        if argv[1] != "attention" and watching(guid, terminal):
+        if watching(guid, terminal):
             return 0
         subprocess.run(cmd, check=False, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
