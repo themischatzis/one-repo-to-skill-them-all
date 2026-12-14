@@ -100,6 +100,9 @@ linked; repeat their link step for future skills.
 
 For parallel work, [scripts](scripts/README.md) has a worktree helper.
 
+For macOS popups when Copilot finishes or needs you, see the opt-in
+[notify hook](hooks/notify/README.md).
+
 In Copilot CLI, run `/skills reload`, then `/skills info create-jira-bug`.
 Personal skills are shared across your projects, not copied into each repo.
 

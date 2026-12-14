@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "agentStop": [
+      { "type": "command", "bash": "python3 \"$HOME/.copilot/hooks/notify.py\" done", "timeoutSec": 10 }
+    ],
+    "subagentStop": [
+      { "type": "command", "bash": "python3 \"$HOME/.copilot/hooks/notify.py\" subagent", "timeoutSec": 10 }
+    ],
+    "notification": [
+      { "type": "command", "bash": "python3 \"$HOME/.copilot/hooks/notify.py\" attention", "timeoutSec": 10 }
+    ]
+  }
+}

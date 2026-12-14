@@ -1,0 +1,98 @@
+"""Run with: python3 scripts/test_notify.py"""
+import io
+import json
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[1]
+notify = runpy.run_path(str(REPO / "hooks/notify/notify.py"))
+install = runpy.run_path(str(REPO / "scripts/install-hooks.py"))["install"]
+set_enabled = runpy.run_path(str(REPO / "scripts/install-hooks.py"))["set_enabled"]
+
+
+class NotifyTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.dict("os.environ", {}, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_hook(self, args, payload):
+        with mock.patch("subprocess.run") as run:
+            run.return_value.stdout = ""
+            code = notify["main"](["notify.py", *args], io.StringIO(payload))
+        return code, run
+
+    def test_done_names_the_repo_and_stacks_instead_of_replacing(self):
+        with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.googlecode.iterm2"}, clear=True):
+            code, run = self.run_hook(["done"], json.dumps({"cwd": "/work/my-repo"}))
+        cmd = run.call_args.args[0]
+        self.assertEqual(code, 0)
+        self.assertEqual(cmd[1:7], ["-title", "my-repo", "-subtitle", "Task done", "-message", "Click to return"])
+        self.assertNotIn("-group", cmd)
+        self.assertNotIn("-sound", cmd)
+        self.assertEqual(cmd[-2:], ["-activate", "com.googlecode.iterm2"])
+
+    def test_iterm_click_focuses_the_exact_session(self):
+        env = {"ITERM_SESSION_ID": "w1t0p0:4083E766-7336-4AED-8ECE-DD8828DC3169"}
+        with mock.patch.dict("os.environ", env, clear=True):
+            _, run = self.run_hook(["done"], "{}")
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[-2], "-execute")
+        self.assertTrue(cmd[-1].endswith('focus-iterm.applescript" 4083E766-7336-4AED-8ECE-DD8828DC3169'))
+        self.assertNotIn("-activate", cmd)
+
+    def test_tab_name_is_the_title_without_the_copilot_suffix(self):
+        env = {"ITERM_SESSION_ID": "w0t2p0:ABCD-1234"}
+        with mock.patch.dict("os.environ", env, clear=True):
+            with mock.patch("subprocess.run") as run:
+                run.return_value.stdout = "api debugging - GitHub Copilot (copilot)\n"
+                notify["main"](["notify.py", "done"], io.StringIO(json.dumps({"cwd": "/w/my-repo"})))
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("-title") + 1], "api debugging")
+        self.assertEqual(cmd[cmd.index("-subtitle") + 1], "Task done")
+
+    def test_attention_has_sound_and_survives_bad_json(self):
+        _, run = self.run_hook(["attention"], json.dumps({"cwd": "/a/b", "message": "say hi"}))
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("-subtitle") + 1], "Copilot needs information")
+        self.assertIn("Glass", cmd)
+        _, run = self.run_hook(["attention"], "not json")
+        self.assertIn("Copilot needs information", run.call_args.args[0])
+
+    def test_unknown_kind_is_rejected(self):
+        code, run = self.run_hook(["bogus"], "{}")
+        self.assertEqual(code, 2)
+        run.assert_not_called()
+
+    def test_hook_file_commands_point_at_installed_script_for_each_event(self):
+        hooks = json.loads((REPO / "hooks/notify/notify.json").read_text())["hooks"]
+        self.assertEqual(set(hooks), {"agentStop", "subagentStop", "notification"})
+        for entries in hooks.values():
+            self.assertIn("$HOME/.copilot/hooks/notify.py", entries[0]["bash"])
+
+    def test_unknown_icon_is_rejected(self):
+        with tempfile.TemporaryDirectory() as home:
+            with self.assertRaises(ValueError):
+                install(REPO, home, source_app=home, icon="nope")
+
+    def test_install_copies_scripts_but_leaves_notifications_off_until_enabled(self):
+        with tempfile.TemporaryDirectory() as home:
+            install(REPO, home)
+            hooks = Path(home) / "hooks"
+            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "name-iterm.applescript", "notify.py"])
+            set_enabled(REPO, home, True)
+            self.assertTrue((hooks / "notify.json").is_file())
+            set_enabled(REPO, home, False)
+            self.assertFalse((hooks / "notify.json").exists())
+
+    def test_enable_refuses_before_install(self):
+        with tempfile.TemporaryDirectory() as home:
+            with self.assertRaises(ValueError):
+                set_enabled(REPO, home, True)
+
+
+if __name__ == "__main__":
+    unittest.main()
