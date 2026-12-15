@@ -60,10 +60,12 @@ def main(argv, stdin):
         cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
         if watching(guid, terminal):
             return 0
-        if os.path.isfile(SOUND):
-            # terminal-notifier only plays system sounds, so play our file ourselves.
-            subprocess.Popen(["afplay", SOUND], start_new_session=True)
-        subprocess.run(cmd, check=False, timeout=5)
+        try:
+            subprocess.run(cmd, check=False, timeout=5)
+        finally:
+            # Play after the popup is posted so the sound does not lead it; the notifier only plays system sounds.
+            if os.path.isfile(SOUND):
+                subprocess.Popen(["afplay", SOUND], start_new_session=True)
     except (OSError, subprocess.TimeoutExpired):
         return 1
     return 0
