@@ -9,7 +9,7 @@ import sys
 TITLES = {"done": "Task done", "subagent": "Subagent finished", "attention": "Copilot needs information"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOTIFIER = os.path.join(HERE, "Copilot Notifier.app/Contents/MacOS/terminal-notifier")
-SOUND = os.path.join(HERE, "gandalf-notification.wav")
+SOUND = os.path.join(HERE, "horn-notification.wav")
 
 
 def tab_name(guid):

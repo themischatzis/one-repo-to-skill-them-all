@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-FILES = ("notify.py", "focus-iterm.applescript", "name-iterm.applescript", "frontmost.applescript", "gandalf-notification.wav")
+FILES = ("notify.py", "focus-iterm.applescript", "name-iterm.applescript", "frontmost.applescript", "horn-notification.wav", "tin-whistle.wav")
 HOOK_FILE = "notify.json"
 DEFAULT_ICON = "gandalf_the_grey"
 APP = "Copilot Notifier.app"
