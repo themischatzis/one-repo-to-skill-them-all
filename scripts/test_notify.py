@@ -1,8 +1,10 @@
 """Run with: python3 scripts/test_notify.py"""
 import io
 import json
+import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -87,6 +89,21 @@ class NotifyTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
             self.run_hook(["done"], "{}", "com.apple.Terminal")
         self.popen.assert_not_called()
+
+    def test_sound_follows_the_popup_even_when_the_notifier_hangs(self):
+        for hang in (False, True):
+            calls = []
+
+            def fake_run(cmd, **_):
+                calls.append(os.path.basename(cmd[0]))
+                if hang and cmd[0].endswith("terminal-notifier"):
+                    raise subprocess.TimeoutExpired(cmd, 5)
+                return mock.Mock(stdout="")
+
+            with mock.patch("subprocess.run", side_effect=fake_run), \
+                    mock.patch("subprocess.Popen", side_effect=lambda cmd, **_: calls.append(cmd[0])):
+                notify["main"](["notify.py", "done"], io.StringIO("{}"))
+            self.assertEqual(calls[-2:], ["terminal-notifier", "afplay"])
 
     def test_unknown_kind_is_rejected(self):
         code, run = self.run_hook(["bogus"], "{}")
