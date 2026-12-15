@@ -60,7 +60,7 @@ def main(argv, stdin):
         cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
         if watching(guid, terminal):
             return 0
-        if argv[1] == "attention" and os.path.isfile(SOUND):
+        if os.path.isfile(SOUND):
             # terminal-notifier only plays system sounds, so play our file ourselves.
             subprocess.Popen(["afplay", SOUND], start_new_session=True)
         subprocess.run(cmd, check=False, timeout=5)
