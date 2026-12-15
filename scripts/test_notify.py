@@ -80,13 +80,12 @@ class NotifyTest(unittest.TestCase):
         _, run = self.run_hook(["attention"], "not json")
         self.assertIn("Copilot needs information", run.call_args.args[0])
 
-    def test_only_attention_plays_the_sound(self):
-        self.run_hook(["done"], "{}")
-        self.popen.assert_not_called()
-        self.run_hook(["attention"], "{}", "com.apple.Terminal")
-        self.popen.assert_called_once()
+    def test_every_kind_plays_the_sound_unless_the_session_is_watched(self):
+        for kind in ("done", "subagent", "attention"):
+            self.run_hook([kind], "{}")
+            self.popen.assert_called_once()
         with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
-            self.run_hook(["attention"], "{}", "com.apple.Terminal")
+            self.run_hook(["done"], "{}", "com.apple.Terminal")
         self.popen.assert_not_called()
 
     def test_unknown_kind_is_rejected(self):
