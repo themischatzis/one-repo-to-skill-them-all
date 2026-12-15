@@ -13,7 +13,7 @@ wizard's face. Clicking the popup carries you back to the exact iTerm tab.
 | `notification` (questions, permission prompts) | Copilot needs information |
 
 - The popup title (bold, with the subtitle) is the iTerm tab name without the "- GitHub Copilot" tail (the repo folder in other terminals), so parallel sessions and repos are easy to tell apart. The subtitle is the status above, and the body is "Click to return". Popups stack in Notification Center instead of replacing each other.
-- "Needs you" also plays `gandalf-notification.wav` through `afplay`. Swap the file to change it.
+- "Needs you" also plays `horn-notification.wav` through `afplay`. `tin-whistle.wav` is the previous sound; to use it, or your own, change `SOUND` in `notify.py` and rerun the installer.
 - No popup of any kind while you are looking at that session: the iTerm tab
   that started Copilot, or the front terminal app elsewhere. The first check asks macOS to let the
   hook control System Events; allow it, or the hook just notifies as before.

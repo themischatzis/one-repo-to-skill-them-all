@@ -76,7 +76,7 @@ class NotifyTest(unittest.TestCase):
         cmd = run.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-subtitle") + 1], "Copilot needs information")
         self.assertNotIn("-sound", cmd)
-        self.assertEqual(self.popen.call_args.args[0], ["afplay", str(REPO / "hooks/notify/gandalf-notification.wav")])
+        self.assertEqual(self.popen.call_args.args[0], ["afplay", str(REPO / "hooks/notify/horn-notification.wav")])
         _, run = self.run_hook(["attention"], "not json")
         self.assertIn("Copilot needs information", run.call_args.args[0])
 
@@ -109,7 +109,7 @@ class NotifyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             install(REPO, home)
             hooks = Path(home) / "hooks"
-            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "gandalf-notification.wav", "name-iterm.applescript", "notify.py"])
+            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "horn-notification.wav", "name-iterm.applescript", "notify.py", "tin-whistle.wav"])
             set_enabled(REPO, home, True)
             self.assertTrue((hooks / "notify.json").is_file())
             set_enabled(REPO, home, False)
