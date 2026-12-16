@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "hooks": {
+    "userPromptSubmitted": [
+      { "type": "command", "bash": "python3 \"$HOME/.copilot/hooks/routing.py\"", "timeoutSec": 10 }
+    ]
+  }
+}

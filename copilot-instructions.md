@@ -33,7 +33,8 @@ PR number or URL, explicit words, then topic.
 | Many independent slices (only if asked or clearly wide) | `divide-and-conquer` |
 | Competing designs (only if asked) | `compare-designs` |
 
-Agents: edits to `sam`; comment cleanup on a diff to `gollum`. Multi-role work
+Agents: narrowest role first (see `ground-rules`); comment cleanup on a diff to
+`gollum`. Multi-role work
 (plan, then run BE/FE/QA and others) to `gandalf`, who asks before
 acting and chooses any available agent, preferring custom specialists (adversary, analyst, architect, backend,
 ci-fixer, devops, docs, frontend, manager, ml-engineer, prompt-engineer, qa,

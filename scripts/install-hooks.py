@@ -12,6 +12,7 @@ import tempfile
 
 FILES = ("notify.py", "focus-iterm.applescript", "name-iterm.applescript", "frontmost.applescript", "horn-notification.wav", "tin-whistle.wav")
 HOOK_FILE = "notify.json"
+ROUTING_FILES = ("routing.py", "routing.json")  # always installed, no --enable switch
 DEFAULT_ICON = "gandalf_the_grey"
 APP = "Copilot Notifier.app"
 BUNDLE_ID = "local.copilot-notifier"
@@ -52,6 +53,8 @@ def install(repo, home, source_app=None, icon=DEFAULT_ICON):
     target.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         shutil.copyfile(Path(repo) / "hooks/notify" / name, target / name)
+    for name in ROUTING_FILES:
+        shutil.copyfile(Path(repo) / "hooks/routing" / name, target / name)
     if source_app:
         icon_path = Path(repo) / "hooks/notify" / f"{icon}.png"
         if not icon_path.is_file():

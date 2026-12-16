@@ -20,6 +20,10 @@ multi-day work.
    observe.
 2. **Understand the area** with `how-tf`, and
    `who-did-this` if you plan to change existing behaviour.
+   **Locate before you edit.** Write one line: "It lives in X.
+   The change is Y." Check what earlier in the request path (routes, config,
+   shared helpers) can already do it, and grep every caller of any shared
+   helper you will touch. Edit a handler only if nothing earlier can.
 3. **Name the data shape** and pick its structure (table, state machine,
    typed model). For a decision that is hard to reverse, get two competing
    designs from parallel subagents and choose; say why.
@@ -42,8 +46,7 @@ multi-day work.
 
 ## Do not
 
-Keep using `ponytail` on the build: we are seniors, so simple and not
-over-engineered. If a feature is turning out more complicated than usual,
+We are seniors: simple, not over-engineered. If a feature is turning out more complicated than usual,
 stop and say so. Don't introduce a new way of doing something the repo already
 does: find how it does it (where values, config, state and data come from) and
 follow that.

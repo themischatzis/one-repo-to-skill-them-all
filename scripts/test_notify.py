@@ -20,6 +20,21 @@ class NotifyTest(unittest.TestCase):
         patcher = mock.patch.dict("os.environ", {}, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.log = Path(tempfile.mkdtemp()) / "notify.log"
+        logpatch = mock.patch.dict(notify["main"].__globals__, {"LOG": str(self.log)})
+        logpatch.start()
+        self.addCleanup(logpatch.stop)
+
+    def test_every_run_is_logged_with_the_notifier_result(self):
+        with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen"):
+            run.return_value.stdout = ""
+            run.return_value.returncode = 0
+            notify["main"](["notify.py", "done"], io.StringIO("{}"))
+        with mock.patch.dict("os.environ", {"__CFBundleIdentifier": "com.apple.Terminal"}, clear=True):
+            self.run_hook(["subagent"], "{}", "com.apple.Terminal")
+        lines = self.log.read_text().splitlines()
+        self.assertRegex(lines[0], r"done watched=False notifier=0$")
+        self.assertRegex(lines[1], r"subagent watched=True skipped$")
 
     def run_hook(self, args, payload, frontmost=""):
         with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
@@ -125,7 +140,7 @@ class NotifyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             install(REPO, home)
             hooks = Path(home) / "hooks"
-            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "horn-notification.wav", "name-iterm.applescript", "notify.py", "tin-whistle.wav"])
+            self.assertEqual(sorted(p.name for p in hooks.iterdir()), ["focus-iterm.applescript", "frontmost.applescript", "horn-notification.wav", "name-iterm.applescript", "notify.py", "routing.json", "routing.py", "tin-whistle.wav"])
             set_enabled(REPO, home, True)
             self.assertTrue((hooks / "notify.json").is_file())
             set_enabled(REPO, home, False)

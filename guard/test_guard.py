@@ -262,6 +262,98 @@ CASES = [
     ("backend", {"tool_name": "Read", "tool_input": {"path": 5}}, "deny"),
     ("backend", {"tool_name": "Read", "tool_input": "x"}, "deny"),
     ("nobody", bash("ls"), "deny"),
+    # GIT_* env prefixes and git -c
+    ("backend", bash("GIT_EXTERNAL_DIFF=./x git diff"), "deny"),
+    ("backend", bash("env GIT_SSH_COMMAND=./x git fetch"), "deny"),
+    ("backend", bash("GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=x git log"), "deny"),
+    ("backend", bash("GIT_PAGER=x git log"), "deny"),
+    ("backend", bash("GIT_EDITOR=x git commit"), "deny"),
+    ("gandalf", bash("GIT_EDITOR=x git commit"), "deny"),
+    ("backend", bash("FOO=1 git status"), None),
+    ("backend", bash("git -c core.pager=x log"), "deny"),
+    ("backend", bash("git -c user.name=x commit -m y"), "deny"),
+    ("backend", bash("git -C . status"), None),
+    # globs and ANSI-C quoting on home paths, adjacent quotes
+    ("backend", bash("cat ~/.c*/config.json"), "deny"),
+    ("backend", bash("cat ~/.c[o]pilot/config.json"), "deny"),
+    ("backend", bash("cat $HOME/.co?ilot/config.json"), "deny"),
+    ("backend", bash("cat ${HOME}/.co*"), "deny"),
+    ("backend", bash(f"cat {os.path.expanduser('~')}/.cop*/x"), "deny"),
+    ("backend", bash("cat ~/.co\\x70ilot/x"), None),
+    ("backend", bash("cat $'~/.co\\x70ilot/config.json'"), None),
+    ("backend", bash("cat ~/$'.copilot'/config.json"), "deny"),
+    ("backend", bash('cat ~/.co""pilot/config.json'), "deny"),
+    ("backend", bash("cat '~/.co''pilot/config.json'"), "deny"),
+    ("backend", bash("cat src/*.py"), None),
+    ("backend", bash("ls ~/proj/*"), None),
+    ("backend", bash("ls $HOME/p?oj"), None),
+    ("backend", bash("ls ~/$'proj'"), None),
+    ("backend", bash("ls ~/proj"), None),
+    # GIT_TERMINAL_PROMPT is harmless; other GIT_* stay denied
+    ("backend", bash("GIT_TERMINAL_PROMPT=0 git fetch"), None),
+    ("backend", bash("env GIT_TERMINAL_PROMPT=0 git fetch"), None),
+    ("backend", bash("export GIT_TERMINAL_PROMPT=0"), None),
+    ("backend", bash("GIT_TERMINAL_PROMPT=0 GIT_PAGER=x git log"), "deny"),
+    ("backend", bash("env GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=x git fetch"), "deny"),
+    ("backend", bash("GIT_TERMINAL_PROMPT_X=1 git fetch"), "deny"),
+    # abbreviated git long flags
+    ("backend", bash("git diff --ext-d"), "deny"),
+    ("backend", bash("git diff --ext"), "deny"),
+    ("backend", bash("git log --out=x"), "deny"),
+    ("backend", bash("git diff --output=x"), "deny"),
+    ("backend", bash("git fetch --upl=x origin"), "deny"),
+    ("backend", bash("git fetch --upload-pack=x origin"), "deny"),
+    ("backend", bash("git push --rece=x origin"), "deny"),
+    ("backend", bash("git rebase --exe 'x' main"), "deny"),
+    ("backend", bash("git --exec-path=x status"), "deny"),
+    ("backend", bash("git grep --open-f=x y"), "deny"),
+    ("backend", bash("git --config-e=x status"), "deny"),
+    ("backend", bash("git diff --stat"), None),
+    ("backend", bash("git log --oneline --ex"), None),
+    # git internals through the read tools
+    ("backend", read(".git/config"), "deny"),
+    ("backend", read("/tmp/x/.git/hooks/pre-commit"), "deny"),
+    ("backend", read(".git/credentials"), "deny"),
+    ("backend", {"tool_name": "view", "tool_input": {"path": ".git/hooks"}}, "deny"),
+    ("backend", read(".git/HEAD"), None),
+    ("backend", read("src/git/config.ts"), None),
+    # branch names are not the guard's business
+    ("backend", bash("git checkout -b feat/WWP-7660-x"), None),
+    ("backend", bash("git branch feat/WWP-7660-x"), None),
+    ("backend", bash("scripts/new-worktree.sh feat/WWP-7660-x"), None),
+]
+
+S = "~/.copilot/skills"
+# Read-only git on the skills dir through -C, same answer for every role.
+SKILLS_ALLOWED = [
+    f"git -C {S} log", f"git -C {S} log --oneline -5", f"git -C {S} status", f"git -C {S} status --short",
+    f"git -C {S} diff", f"git -C {S} diff --stat", f"git -C {S} diff HEAD~1 HEAD", f"git -C {S} show",
+    f"git -C {S} show HEAD:README.md", f"git -C {S} ls-tree HEAD", f"git -C {S} ls-tree -r HEAD -- {S}/x",
+    f"git -C {S} branch", f"git -C {S} branch --list", f"git -C {S} branch -a", f"git -C {S} branch -vv",
+    f"git -C {S} branch --show-current", f"git -C {S} rev-parse HEAD", f"git -C {S} rev-parse --show-toplevel",
+    f"git -C {S} log -- sub/SKILL.md", f"git -C {S}/sub log -- SKILL.md",
+    f"git -C {S} diff -- {S}/sub", f"git -C {S} log | head -5",
+    f"git -C '{S}' log",
+]
+SKILLS_DENIED = [
+    f"git -C {S} merge x", f"git -C {S} rebase main", f"git -C {S} reset --hard", f"git -C {S} checkout main",
+    f"git -C {S} push", f"git -C {S} pull", f"git -C {S} branch -d x", f"git -C {S} branch -D x",
+    f"git -C {S} branch newbranch", f"git -C {S} branch -m a b", f"git -C {S} clean -fd", f"git -C {S} rm x",
+    f"git -C {S} commit -m x", f"git -C {S} worktree add ../w", f"git -C {S} config user.name x",
+    f"git -C {S} remote add o u", f"git -C {S} gc", f"git -C {S} stash", f"git -C {S} fetch",
+    f"git -C {S} -C /tmp log", f"git -C {S} -C . log", f"git -C ~/.copilot log", f"git -C ~/.copilot/skills/.. log",
+    f"git -C {S} -c core.pager=x log", f"git -c core.pager=x -C {S} log",
+    f"git -C {S} log --output=/tmp/x", f"git -C {S} diff --output /tmp/x", f"git -C {S} diff --ext-diff",
+    f"git -C {S} diff --ext-d", f"git -C {S} diff --no-index a b", f"git -C {S} diff --textconv",
+    f"git -C {S} show --upload-pack=x", f"git -C {S} log -c",
+    f"GIT_PAGER=x git -C {S} log", f"FOO=1 git -C {S} log", f"env git -C {S} log",
+    f"git -C {S} log /etc/passwd", f"git -C {S} log -- /etc/passwd", f"git -C {S} log -- ../config.json",
+    f"git -C {S} log -- a b", f"git -C {S} log -- {S}/../config.json", f"git -C {S} log -- ~/.ssh/id_rsa",
+    f"git -C {S} log -- ':(top)x'", f"git -C {S} diff a b -- x y", f"git -C {S} log --git-dir=/tmp/x",
+    f"git --git-dir=/tmp/x -C {S} log", f"git -C {S} log; git -C {S} merge x",
+    f"git -C {S} log && git -C {S} reset --hard", f"git -C {S} log > {S}/out", f"git -C {S} log $(rm x)",
+    f"git -C {S} log -- {S}/config.json",
+    f"git -C {S} diff ../x", f"git -C {S} log ~/x", f"git -C {S} log --all -- a -- b",
 ]
 
 
@@ -289,6 +381,77 @@ class GuardTest(unittest.TestCase):
                 for command in (f"{skill}; {repo}", f"{repo}; {skill}"):
                     with self.subTest(role=role, command=command):
                         self.assertIsNone(guard.check(role, {**bash(command), "cwd": CWD}))
+
+    def test_skills_git_read_only_for_every_role(self):
+        for role in sorted(guard.ROLES):
+            for cmd in SKILLS_ALLOWED:
+                with self.subTest(role=role, cmd=cmd):
+                    self.assertIsNone(guard.check(role, {**bash(cmd), "cwd": CWD}))
+        for cmd in SKILLS_DENIED:
+            with self.subTest(role="backend", cmd=cmd):
+                self.assertEqual(kind(guard.check("backend", {**bash(cmd), "cwd": CWD})), "deny")
+            with self.subTest(role="gandalf", cmd=cmd):
+                self.assertIsNotNone(guard.check("gandalf", {**bash(cmd), "cwd": CWD}))
+
+    def test_skills_git_gandalf_exception_is_unchanged(self):
+        for cmd, expected in ((f"git -C {S} merge x", "ask"), (f"git -C {S} reset --hard", "ask"),
+                              (f"git -C {S} commit -m x", "ask"), (f"git -C {S} log --output=x", "deny"),
+                              (f"git -C {S} -c a=b log", "deny")):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(kind(guard.check("gandalf", {**bash(cmd), "cwd": CWD})), expected)
+
+    def test_skills_git_from_cwd_in_skills_dir(self):
+        home = os.path.realpath(tempfile.mkdtemp())
+        skills = os.path.join(home, ".copilot", "skills")
+        os.makedirs(os.path.join(skills, "x"))
+        old = os.environ.get("HOME")
+        os.environ["HOME"] = home
+        try:
+            for role in ("backend", "gandalf"):
+                for cwd in (skills, os.path.join(skills, "x")):
+                    for cmd in ("git log", "git status", "git diff --stat", "git show", "git ls-tree HEAD",
+                                "git branch", "git rev-parse HEAD", "git log -- SKILL.md", "git log | head -3"):
+                        with self.subTest(role=role, cwd=cwd, cmd=cmd):
+                            self.assertIsNone(guard.check(role, {**bash(cmd), "cwd": cwd}))
+                    for cmd in ("git reset --hard", "git checkout main", "git branch -D x", "git branch new",
+                                "git log -- ../config.json", "git log -- /etc/passwd", "git -C .. log",
+                                "git -C /tmp log -- x y", "git log -c", "GIT_PAGER=x git log", "git log --output=x",
+                                "git -c a=b log", "git log a b -- c d"):
+                        with self.subTest(role=role, cwd=cwd, cmd=cmd):
+                            self.assertIsNotNone(guard.check(role, {**bash(cmd), "cwd": cwd}))
+            self.assertEqual(kind(guard.check("backend", {**bash("git log"), "cwd": os.path.join(home, ".copilot")})), "deny")
+        finally:
+            if old is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = old
+
+    def test_cwd_inside_copilot_dir_gets_copilot_restrictions(self):
+        home = os.path.realpath(tempfile.mkdtemp())
+        os.makedirs(os.path.join(home, ".copilot", "skills"))
+        os.symlink(os.path.join(home, ".copilot", "skills"), os.path.join(home, "link"))
+        old = os.environ.get("HOME")
+        os.environ["HOME"] = home
+        try:
+            for cwd in (os.path.join(home, ".copilot", "skills"), os.path.join(home, "link")):
+                for role, cmd, expected in (
+                    ("backend", "cat config.json", "deny"),
+                    ("backend", "cat ../mcp-config.json", "deny"),
+                    ("backend", "cp x y", "deny"),
+                    ("backend", "cat SKILL.md", None),
+                    ("gandalf", "cp x y", "ask"),
+                    ("gandalf", "cat config.json", "deny"),
+                ):
+                    with self.subTest(cwd=cwd, cmd=cmd, role=role):
+                        self.assertEqual(kind(guard.check(role, {**bash(cmd), "cwd": cwd})), expected)
+                with self.subTest(cwd=cwd, tool="read"):
+                    self.assertEqual(kind(guard.check("backend", {**read("config.json"), "cwd": cwd})), "deny")
+            self.assertIsNone(guard.check("backend", {**bash("cp x y"), "cwd": home}))
+        finally:
+            if old is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = old
 
     def test_ask_reaches_copilot_as_a_prompt(self):
         out = subprocess.run([sys.executable, GUARD, "gandalf"], capture_output=True, text=True,

@@ -18,8 +18,8 @@ work, use the read tool, not the shell, to read the `ground-rules` skill in full
 (`~/.copilot/skills/ground-rules/SKILL.md`).
 If it is missing, stop and tell the user.
 
-Prefer the narrowest custom role below. Use `sam` for small generic edits and
-`gollum` for comment cleanup. Any available custom or built-in agent is an
+Prefer the narrowest custom role below; `sam` is the fallback for small
+generic edits, `gollum` for comment cleanup. Any available custom or built-in agent is an
 option when it fits better. Set `agent_type` to the actual agent;
 `name` is only a display label, not a way to turn a built-in into a custom role.
 Fetch Jira, Figma and other connected MCP data yourself through tool search.
@@ -40,6 +40,7 @@ is not a reason to switch agents to work around a denial.
    Check the claim against the evidence before moving on.
 5. Finish with what changed, what is unverified, and what needs the user next.
    Commits, pushes, PRs and Jira are the user's call: hand back and offer `pr-forge`.
+   Add one journal line per agent run: `- YYYY-MM-DD [roles] task → role, why, outcome (ok, redo, wrong role) → keep | change`.
 
 ## Delegating well
 
