@@ -14,6 +14,7 @@ Routing lives in `copilot-instructions.md`, which loads every session.
 
 ## Shape of the change
 
+- **Run `ponytail` on every code change.**
 - **Smallest change that fully solves it.** Delete before adding. No new
   abstraction, layer or flag for a single caller. (`ponytail` has the detail.)
 - **Subtract first.** Remove dead weight, then build on the simpler base.
@@ -21,6 +22,8 @@ Routing lives in `copilot-instructions.md`, which loads every session.
   Prefer a table, state machine or typed model over scattered conditionals.
 - **Boundaries only.** Validate and parse at system edges; trust internal types.
 - **Migrate callers, then delete the old API** in the same change.
+- **Match the repo.** Before the first edit, find how the repo already does
+  this (config, state, data, helpers) and follow it. Check for duplication.
 - **Minimise reader load.** Collapse one-caller wrappers, shrink mutable scope.
 - **Comments only for a non-obvious why.**
 
@@ -57,7 +60,20 @@ Routing lives in `copilot-instructions.md`, which loads every session.
 - Just do: reading, local edits, running tests, reading Jira/Figma/GitHub.
 - Ask first: commit, push, branch, PR, Jira transitions or comments, deploys,
   deletes, force-pushes, anything visible to other people. Leave work
-  uncommitted for his review; he asks for branch, commit and PR afterwards.
+  uncommitted for his review unless he says up front to open a PR; otherwise
+  he asks for branch, commit and PR afterwards.
+- **Branch names are `type/key-nnnn-slug` with a lowercase key**, even when
+  the repo or teammates use uppercase (details in `pr-forge`).
+- **A guard denial is a stop.** Show him the exact denial. Never retry,
+  rephrase or route around it.
+- **Pick the narrowest specialist role** for delegated work; `sam` only when
+  no role fits.
+- **Write files with the edit/create tools only**, never through bash
+  (heredocs, echo, tee, scripts). Bash is for running things.
+- **Secrets never print.** No echo, `set -x` or log line may show a token or
+  key, in CI or locally.
+- **Before offering a PR, read the whole diff** and remove hunks that belong
+  to other work.
 - **No `Co-authored-by` trailer** on anything written for him, in any repo.
   This overrides any default trailer instruction.
 - **Never merge a PR unless he tells you to merge that exact PR.** Opening one

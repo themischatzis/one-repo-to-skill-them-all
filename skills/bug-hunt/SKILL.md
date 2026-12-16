@@ -7,7 +7,8 @@ description: >-
 # Bug hunt
 
 You own the outcome: plan, delegate the legwork, review, verify.
-Read `ground-rules` first.
+Read `ground-rules` first. Find where the behaviour already lives and make
+the smallest change there.
 
 Every shipped line traces to evidence. A "might help" guard is a hypothesis,
 not a fix; if evidence refutes it, revert what it motivated.
