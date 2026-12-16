@@ -5,9 +5,11 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 TITLES = {"done": "Task done", "subagent": "Subagent finished", "attention": "Copilot needs information"}
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOG = os.path.join(HERE, "notify.log")
 NOTIFIER = os.path.join(HERE, "Copilot Notifier.app/Contents/MacOS/terminal-notifier")
 SOUND = os.path.join(HERE, "horn-notification.wav")
 
@@ -49,6 +51,15 @@ def build(kind, event):
     return cmd, guid, terminal
 
 
+def log(kind, watched, result):
+    """One line per run, so a horn with no popup can be traced afterwards."""
+    try:
+        with open(LOG, "a") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {kind} watched={watched} {result}\n")
+    except OSError:
+        pass
+
+
 def main(argv, stdin):
     if len(argv) != 2 or argv[1] not in TITLES:
         return 2
@@ -59,13 +70,16 @@ def main(argv, stdin):
     try:
         cmd, guid, terminal = build(argv[1], event if isinstance(event, dict) else {})
         if watching(guid, terminal):
+            log(argv[1], True, "skipped")
             return 0
+        result = "notifier=timeout"
         try:
-            subprocess.run(cmd, check=False, timeout=5)
+            result = f"notifier={subprocess.run(cmd, check=False, timeout=5).returncode}"
         finally:
             # Play after the popup is posted so the sound does not lead it; the notifier only plays system sounds.
             if os.path.isfile(SOUND):
                 subprocess.Popen(["afplay", SOUND], start_new_session=True)
+            log(argv[1], False, result)
     except (OSError, subprocess.TimeoutExpired):
         return 1
     return 0
