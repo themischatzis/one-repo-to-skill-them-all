@@ -51,6 +51,13 @@ SECRET_CMD = re.compile(r"\bgh\s+auth\s+(?:token|status\s+(?:-t|--show-token))\b
 FORCE_PUSH = re.compile(r"^(?:--force|--prune|--delete|--mirror|-[a-zA-Z]*[fd][a-zA-Z]*|[+:].+)$")
 LEASE_PUSH = re.compile(r"^--force-with-lease(?:=.*)?$")
 SET_LIMIT = re.compile(r"^\s*python3?\s+(?:~|\$HOME|/\S+?)/\.copilot/guard/guard\.py\s+--set-limit\s+\d{3,6}\s*$")
+GIT_ENV = re.compile(r"^GIT_(?!TERMINAL_PROMPT=)\w*=")
+GIT_DENIED_LONG = ("output", "ext-diff", "upload-pack", "receive-pack", "exec", "exec-path", "open-files-in-pager", "config-env")
+SKILLS_GIT = {"log", "status", "diff", "show", "ls-tree", "branch", "rev-parse"}
+SKILLS_BRANCH_FLAGS = {"-a", "-r", "--all", "--remotes", "-v", "-vv", "--show-current", "--list"}
+SKILLS_BAD_FLAGS = {"-c", "--no-index", "--textconv"}
+REV_WORD = re.compile(r"^[\w.@^~:{}/+-]+$")
+GIT_INTERNALS = re.compile(r"(?:^|/)\.git/(?:config|credentials|hooks(?:/|$))")
 STATE_TAMPER = re.compile(r"gandal\S*-g\S*|guard\.py\s+--set-limit|/(?:STOP|LIMIT)\b")
 
 
@@ -100,6 +107,8 @@ def path_problem(path, cwd, write, orch=False):
         return f"guard state is protected: {path}"
     if SECRET.search(real) or SECRET.search(lexical):
         return f"{path} looks like a secret file"
+    if GIT_INTERNALS.search(real) or GIT_INTERNALS.search(lexical):
+        return f"{path} is git configuration, hooks or credentials"
     for p in (real, lexical):
         if COPILOT_HOME.search(p) and (write or SENSITIVE_COPILOT.search(p)):
             if write and orch and not SENSITIVE_COPILOT.search(p):
@@ -153,6 +162,22 @@ def first_sub(args):
     return args[i] if i < len(args) else None
 
 
+GIT_ENV_MSG = "GIT_* environment variables can make git run programs and are not allowed"
+
+
+def git_problem(args):
+    """Rules for one git command line: -c and abbreviated dangerous flags."""
+    i = sub_index(args)
+    pre = args[:i]
+    if any(a == "-c" or a.startswith("-c") and "=" in a for a in pre):
+        return "git -c can make git run programs and is not allowed"
+    for a in args:
+        flag = a[2:].split("=", 1)[0]
+        if a.startswith("--") and len(flag) >= 3 and any(d.startswith(flag) for d in GIT_DENIED_LONG):
+            return f"git option {a.split('=', 1)[0]} can write files or run programs and is not allowed"
+    return None
+
+
 def merges(cmd, args):
     if cmd == "git":
         return first_sub(args) == "merge" and "--abort" not in args
@@ -165,8 +190,12 @@ def merges(cmd, args):
 def check_words(words, orch, cwd="."):
     while words and (words[0] in KEYWORDS or "=" in words[0].split("/")[0] or words[0] in WRAPPERS):
         wrapper = words[0]
+        if GIT_ENV.match(wrapper):
+            return GIT_ENV_MSG
         words = words[1:]
         while wrapper == "env" and words and (words[0].startswith("-") or "=" in words[0]):
+            if GIT_ENV.match(words[0]):
+                return GIT_ENV_MSG
             words = words[1:]
         if wrapper in WRAPPERS and wrapper != "env":
             while words and words[0].startswith("-"):
@@ -193,6 +222,10 @@ def check_words(words, orch, cwd="."):
         return f"a dynamic or aliased {cmd} subcommand is not allowed"
     if merges(cmd, args):
         return f"{ASK if orch else ''}{cmd} merge is only for Themis to approve"
+    if cmd == "export" and any(GIT_ENV.match(a) for a in args):
+        return GIT_ENV_MSG
+    if cmd == "git" and (problem := git_problem(args)):
+        return problem
     if cmd == "git" and first_sub(args) == "push":
         push_args = args[sub_index(args) + 1:]
         if any(FORCE_PUSH.match(a) for a in push_args):
@@ -204,27 +237,74 @@ def check_words(words, orch, cwd="."):
     return None
 
 
-def copilot_read_problem(segments, groups, orch):
+def inside_copilot(cwd):
+    """True when cwd (symlinks resolved) is the Copilot config dir or below it."""
+    home = os.path.realpath(os.path.expanduser("~/.copilot"))
+    real = os.path.realpath(cwd)
+    return real == home or real.startswith(home + os.sep)
+
+
+def skills_dir():
+    return os.path.realpath(os.path.expanduser("~/.copilot/skills"))
+
+
+def inside(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def skills_git(words, cwd):
+    """True for one plain read-only git command aimed at the skills dir (-C there, or cwd there)."""
+    if not words or words[0] != "git":
+        return False
+    args, root = words[1:], skills_dir()
+    base = os.path.realpath(cwd)
+    if args[:1] == ["-C"]:
+        if len(args) < 3:
+            return False
+        base, args = resolve(args[1], cwd), args[2:]
+    if not inside(base, root) or not args or args[0] not in SKILLS_GIT:
+        return False
+    sub, rest = args[0], args[1:]
+    flags = [a for a in rest[:rest.index("--")]] if "--" in rest else rest
+    after = rest[rest.index("--") + 1:] if "--" in rest else []
+    if len(after) > 1 or "--" in after:
+        return False
+    if after and (after[0].startswith((":", "-")) or not inside(resolve(after[0], base), root)):
+        return False
+    if sub == "branch":
+        return not after and all(a in SKILLS_BRANCH_FLAGS for a in flags)
+    for a in flags:
+        if a.startswith("-"):
+            if a in SKILLS_BAD_FLAGS or a.startswith(("-C", "-O", "--git-dir", "--work-tree")):
+                return False
+        elif (not REV_WORD.match(a) or a.startswith(("/", "~", "-")) or re.search(r"(?:^|/)\.\.(?:/|$)", a)
+              or sub == "rev-parse" and "/" in a):
+            return False
+    return True
+
+
+def copilot_read_problem(segments, groups, orch, in_copilot=False, cwd="."):
     """Check Copilot-touching pipelines without restricting unrelated commands."""
     relevant = {group for words, group in zip(segments, groups) if COPILOT_HOME.search(" ".join(words))}
-    problems, inside = [], False
+    problems, inside_dir = [], in_copilot
     for words, group in zip(segments, groups):
-        if not inside and group not in relevant:
+        if not inside_dir and group not in relevant:
             continue
         for path in words:
-            if not inside and not COPILOT_HOME.search(path):
+            if not inside_dir and not COPILOT_HOME.search(path):
                 continue
             if SENSITIVE_COPILOT.search(path):
                 return "Copilot credentials and settings are protected"
             if re.search(r"(?:^|[/\s])\.\.(?:/|\s|$)", path):
                 problems.append(f"{ASK if orch else ''}Copilot home: parent-directory traversal in {path!r}")
         if any("=" in w.split("/")[0] and COPILOT_HOME.search(w) for w in words):
-            inside = True
+            inside_dir = True
+        read_git = skills_git(words, cwd)
         words = [w for w in words if "=" not in w.split("/")[0]]
-        if words and (os.path.basename(words[0]) not in READ_CMDS or FIND_WRITES & set(words[1:])):
+        if words and not read_git and (os.path.basename(words[0]) not in READ_CMDS or FIND_WRITES & set(words[1:])):
             problems.append(f"{ASK if orch else ''}Copilot home: {os.path.basename(words[0])} may write or execute code")
         if words and os.path.basename(words[0]) == "cd":
-            inside = True
+            inside_dir = True
     return next((p for p in problems if not p.startswith(ASK)), problems[0] if problems else None)
 
 
@@ -255,7 +335,8 @@ def check_shell(command, cwd, orch):
     if re.search(r"`|\$\(|[<>]\(", command):
         groups = [0] * len(segments)
     problems = []
-    if COPILOT_HOME.search(bare) and (problem := copilot_read_problem(segments, groups, orch)):
+    in_copilot = inside_copilot(cwd)
+    if (in_copilot or COPILOT_HOME.search(bare)) and (problem := copilot_read_problem(segments, groups, orch, in_copilot, cwd)):
         problems.append(problem)
     for target in targets:
         if problem := path_problem(target, cwd, True, orch):

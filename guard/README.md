@@ -39,6 +39,24 @@ Denied for hooked roles:
   `/tasks` or the `STOP` file stops it sooner (see Stopping agents).
 - **Wrappers**: `eval`, `xargs`, `bash -c` and `$(...)` are checked as the
   command they run, so they do not hide a denied one.
+- **Git that runs programs**: any `GIT_*` variable before a command
+  (`GIT_TERMINAL_PROMPT` is allowed), and `git -c`. Abbreviated long flags
+  (3+ characters after `--`) of `--output`, `--ext-diff`, `--upload-pack`,
+  `--receive-pack`, `--exec`, `--exec-path`, `--open-files-in-pager` and
+  `--config-env` are denied too.
+- **Git internals**: reads and writes of `.git/config`, `.git/hooks/*` and
+  `.git/credentials`.
+- **Working inside Copilot's directory**: a cwd that resolves (symlinks
+  included) into `~/.copilot` gets the same limits as an explicit path there.
+
+Read-only git on the skills dir is allowed for every role: `git -C <skills dir>`
+(or a cwd there) with `log`, `status`, `diff`, `show`, `ls-tree`, `rev-parse`
+and `branch` listing, plus at most one pathspec after `--` inside that dir. A
+second `-C`, `-c`, env prefixes, the denied flags and any other git verb
+(merge, rebase, reset, checkout, push, pull, `branch -d`, commit, worktree,
+config and so on) stay denied for roles; Gandalf asks as before.
+
+Branch-name case is not enforced here; the rule lives in `ground-rules`.
 
 ## Install
 
